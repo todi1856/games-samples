@@ -117,7 +117,7 @@ NativeEngine::NativeEngine(struct android_app *app) {
 
   // Initialize the memory consumer, used to exercise the
   // Memory Advice library. Off by default.
-  mMemoryConsumer = new MemoryConsumer(false);
+ // mMemoryConsumer = new MemoryConsumer(false);
 
   ALOGI("Calling SwappyGL_init");
   SwappyGL_init(GetJniEnv(), mApp->activity->javaGameActivity);
@@ -126,8 +126,8 @@ NativeEngine::NativeEngine(struct android_app *app) {
   SwappyGL_setMaxAutoSwapIntervalNS(0);
 #endif  // SWAPPY_OFF_MODE
 
-  mTuningManager = new TuningManager(
-      GetJniEnv(), app->activity->javaGameActivity, app->config);
+  //mTuningManager = new TuningManager(
+   //   GetJniEnv(), app->activity->javaGameActivity, app->config);
 
   WelcomeScene::InitAboutText(GetJniEnv(), app->activity->javaGameActivity);
 
@@ -183,7 +183,7 @@ NativeEngine *NativeEngine::GetInstance() {
 
 NativeEngine::~NativeEngine() {
   VLOGD("NativeEngine: destructor running");
-  delete mTuningManager;
+  //delete mTuningManager;
   Paddleboat_setControllerStatusCallback(NULL, NULL);
   Paddleboat_destroy(GetJniEnv());
   SwappyGL_destroy();
@@ -280,7 +280,7 @@ void NativeEngine::GameLoop() {
       }
     }
 
-    mMemoryConsumer->Update();
+   // mMemoryConsumer->Update();
     mGameAssetManager->UpdateGameAssetManager();
     Paddleboat_update(GetJniEnv());
     HandleGameActivityInput();

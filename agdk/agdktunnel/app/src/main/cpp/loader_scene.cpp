@@ -226,7 +226,7 @@ void LoaderScene::DoFrame() {
     // Inform performance tuner we are done loading
     TuningManager *tuningManager =
         NativeEngine::GetInstance()->GetTuningManager();
-    tuningManager->FinishLoading();
+    //tuningManager->FinishLoading();
 
     timespec currentTimeSpec;
     clock_gettime(CLOCK_MONOTONIC, &currentTimeSpec);

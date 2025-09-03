@@ -584,8 +584,8 @@ void PlayScene::RenderHUD() {
   mTextRenderer->RenderText(score_str, SCORE_POS_X, SCORE_POS_Y);
 
   // Render memory statistics
-  NativeEngine::GetInstance()->GetMemoryConsumer()->RenderMemoryStatistics(
-      mTextRenderer);
+ // NativeEngine::GetInstance()->GetMemoryConsumer()->RenderMemoryStatistics(
+  //    mTextRenderer);
 
   // render current sign
   if (mSignText) {
