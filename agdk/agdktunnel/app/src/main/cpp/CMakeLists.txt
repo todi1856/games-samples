@@ -22,10 +22,22 @@ find_package(oboe REQUIRED CONFIG)
 find_package(game-activity REQUIRED CONFIG)
 find_package(games-controller REQUIRED CONFIG)
 find_package(games-frame-pacing REQUIRED CONFIG)
+find_package(games-memory-advice REQUIRED CONFIG)
 find_package(com.google.android.gms.gni.c REQUIRED CONFIG)
 
 # Set the base dir
 set(GAMESDK_BASE_DIR "../../../../..")
+set(PROTOBUF_NANO_SRC_DIR "${GAMESDK_BASE_DIR}/external/nanopb-c")
+# Include the protobuf utility file from the Android Game SDK
+include("${GAMESDK_BASE_DIR}/util/protobuf/protobuf.cmake")
+# Directory of nano protobuf library source files
+include_directories(${PROTOBUF_NANO_SRC_DIR})
+if("${USE_APT}" STREQUAL "true")
+    # generate runtime files using protoc
+    protobuf_generate_nano_c( ${CMAKE_CURRENT_SOURCE_DIR}/../proto ../proto/dev_tuningfork.proto)
+    protobuf_generate_nano_c( ${CMAKE_CURRENT_SOURCE_DIR}/../proto ../proto/tuningfork.proto)
+    include_directories(${PROTO_GENS_DIR})
+endif()
 
 # common include directory for all samples
 set(COMMON_BASE_DIR "../../../../../common")
@@ -114,27 +126,31 @@ add_library(${CMAKE_PROJECT_NAME} SHARED
      dialog_scene.cpp
      game_asset_manager.cpp
      game_asset_manifest.cpp
-     gfx_manager.cpp
+     indexbuf.cpp
      input_util.cpp
      jni_util.cpp
      loader_scene.cpp
      loading_thread.cpp
+  #   memory_consumer.cpp
      data_loader_machine.cpp
      native_engine.cpp
      obstacle.cpp
      obstacle_generator.cpp
+     our_shader.cpp
      play_scene.cpp
      scene.cpp
      scene_manager.cpp
      sfxman.cpp
+     shader.cpp
      shape_renderer.cpp
      tex_quad.cpp
      text_renderer.cpp
+     texture.cpp
      texture_manager.cpp
-     tunnel_engine.cpp
+   #  tuning_manager.cpp
      ui_scene.cpp
      util.cpp
-     vibration_helper.cpp
+     vertexbuf.cpp
      welcome_scene.cpp
      ${COMMON_SRC_DIR}/Versions.cpp
      )
@@ -161,6 +177,7 @@ target_link_libraries(${CMAKE_PROJECT_NAME}
      oboe::oboe
      games-controller::paddleboat_static
      games-frame-pacing::swappy_static
+     games-memory-advice::memory_advice
      GLESv3
      glm
      log)
