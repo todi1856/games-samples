@@ -18,124 +18,173 @@
 #define agdktunnel_native_engine_hpp
 
 #include "common.hpp"
-#include "display_manager.h"
-#include "system_event_manager.h"
-#include "user_input_manager.h"
-
-using namespace base_game_framework;
+#include "data_loader_machine.hpp"
+#include "game_asset_manager.hpp"
+#include "memory_consumer.hpp"
+#include "texture_manager.hpp"
+#include "tuning_manager.hpp"
 
 struct NativeEngineSavedState {
-    bool mHasFocus;
+  bool mHasFocus;
 };
 
-// This is meant as a base class to be derived by the
-// indivdual sample for sample-specific code
 class NativeEngine {
-public:
-    NativeEngine(struct android_app *app);
+ public:
+  // create an engine
+  NativeEngine(struct android_app *app);
 
-    virtual ~NativeEngine();
+  ~NativeEngine();
 
-    virtual void GameLoop();
+  // runs application until it dies
+  void GameLoop();
 
-    virtual bool CheckRenderPrerequisites() = 0;
+  // returns the JNI environment
+  JNIEnv *GetJniEnv();
 
-    virtual void DoFirstFrameSetup() = 0;
+  // returns the Android app object
+  android_app *GetAndroidApp();
 
-    virtual void ScreenSizeChanged() = 0;
+  // returns the asset manager instance
+  GameAssetManager *GetGameAssetManager() { return mGameAssetManager; }
 
-    // returns the JNI environment
-    JNIEnv *GetJniEnv();
+  // returns the texture manager instance
+  TextureManager *GetTextureManager() { return mTextureManager; }
 
-    // returns the Android app object
-    android_app *GetAndroidApp();
+  // returns the tuning manager instance
+  TuningManager *GetTuningManager() { return mTuningManager; }
 
-    // returns the (singleton) instance
-    static NativeEngine *GetInstance();
+  // returns the memory consumer instance
+  MemoryConsumer *GetMemoryConsumer() { return mMemoryConsumer; }
 
-    // This is the env for the app thread. It's different to the main thread.
-    JNIEnv *GetAppJniEnv();
+  // returns the (singleton) instance
+  static NativeEngine *GetInstance();
 
-protected:
-    bool ProcessCookedEvent(struct CookedEvent *event);
+  // This is the env for the app thread. It's different to the main thread.
+  JNIEnv *GetAppJniEnv();
 
-    // variables to track Android lifecycle:
-    // variables to track Android lifecycle:
-    bool mHasFocus, mHasStarted, mDisplayInitialized;
+  // Returns if cloud save is enabled
+  bool IsCloudSaveEnabled() { return mCloudSaveEnabled; }
 
-    // has active swapchain
-    bool mHasSwapchain;
+  // Load data from cloud if it is enabled, or from local data otherwise
+  DataLoaderStateMachine *BeginSavedGameLoad();
 
-    // True if we are to exit main loop and shutdown
-    bool mQuitting;
+  // Saves data to local storage and to cloud if it is enabled
+  bool SaveProgress(int level, bool forceSave = false);
 
-    // known surface size
-    int mSurfWidth, mSurfHeight;
+  DataLoaderStateMachine *GetDataStateMachine() { return mDataStateMachine; }
 
-    // Screen density
-    int mScreenDensity;
+  void SetInputSdkContext(int context);
 
-    // android_app structure
-    struct android_app *mApp;
+ private:
+  // variables to track Android lifecycle:
+  bool mHasFocus, mIsVisible, mHasWindow;
 
-    // additional saved state
-    struct NativeEngineSavedState mState;
+  // are our OpenGL objects (textures, etc) currently loaded?
+  bool mHasGLObjects;
 
-    // JNI environment
-    JNIEnv *mJniEnv;
+  // android API version (0 if not yet queried)
+  int mApiVersion;
 
-    // JNI env for the app native glue thread
-    JNIEnv *mAppJniEnv;
+  // EGL stuff
+  EGLDisplay mEglDisplay;
+  EGLSurface mEglSurface;
+  EGLContext mEglContext;
+  EGLConfig mEglConfig;
 
-    base_game_framework::DisplayManager::SwapchainFrameHandle mSwapchainFrameHandle;
+  // known surface size
+  int mSurfWidth, mSurfHeight;
 
-    base_game_framework::DisplayManager::SwapchainHandle mSwapchainHandle;
+  // Most recently connected game controller index
+  int32_t mGameControllerIndex;
 
-    base_game_framework::DisplayManager::DisplayFormat mDisplayFormat;
+  // known active motion axis ids (bitfield)
+  uint64_t mActiveAxisIds;
 
-    int mSwapchainImageCount;
+  // android_app structure
+  struct android_app *mApp;
 
-    // Are we using Vulkan?
-    bool mIsVulkan;
+  // additional saved state
+  struct NativeEngineSavedState mState;
 
-    // is this the first frame we're drawing?
-    bool mIsFirstFrame;
+  // JNI environment
+  JNIEnv *mJniEnv;
 
-    // Initial display and graphics API setup
-    bool AttemptDisplayInitialization();
+  // JNI env for the app native glue thread
+  JNIEnv *mAppJniEnv;
 
-    bool CreateSwapchain();
+  // Game asset manager instance
+  GameAssetManager *mGameAssetManager;
 
-    // BaseGameFramework callbacks
+  // Texture manager instance
+  TextureManager *mTextureManager;
 
-    // Display Manager
-    void SwapchainChanged(const base_game_framework::DisplayManager::SwapchainChangeMessage reason,
-                          void *user_data);
+  // Tuning manager instance
+  TuningManager *mTuningManager;
 
-    void DisplayResolutionChanged(const base_game_framework::DisplayManager::DisplayChangeInfo
-                                  &display_change_info, void *user_data);
+  // Memory consumer instance
+  MemoryConsumer *mMemoryConsumer;
 
-    // System Event Manager
-    void FocusEvent(const SystemEventManager::FocusEvent focus_event, void *user_data);
+  // is this the first frame we're drawing?
+  bool mIsFirstFrame;
 
-    void LifecycleEvent(const SystemEventManager::LifecycleEvent lifecycle_event,
-                        void *user_data);
+  // is cloud save enabled
+  bool mCloudSaveEnabled;
 
-    void MemoryWarningEvent(const SystemEventManager::MemoryWarningEvent memory_event,
-                            void *user_data);
+  // state machine instance to query the status of the current load of data
+  DataLoaderStateMachine *mDataStateMachine;
 
-    void ReadSaveStateEvent(const SystemEventManager::SaveState &save_state, void *user_data);
+  // initialize the display
+  bool InitDisplay();
 
-    // User Input Manager
-    bool KeyEventCallback(const KeyEvent &key_event, void *user_data);
+  // initialize surface. Requires display to have been initialized first.
+  bool InitSurface();
 
-    bool TouchEventCallback(const TouchEvent &touch_event, void *user_data);
+  // initialize context. Requires display to have been initialized first.
+  bool InitContext();
 
-    bool PrepareToRender();
+  // kill context
+  void KillContext();
 
-    void DoFrame();
+  void KillSurface();
 
-    bool IsAnimating();
+  void KillDisplay();  // also causes context and surface to get killed
+
+  bool HandleEglError(EGLint error);
+
+  bool InitGLObjects();
+
+  void KillGLObjects();
+
+  void ConfigureOpenGL();
+
+  bool PrepareToRender();
+
+  void DoFrame();
+
+  bool IsAnimating();
+
+  void HandleGameActivityInput();
+
+  void CheckForNewAxis();
+
+  // Save the checkpoint level in the cloud
+  void SaveGameToCloud(int level);
+
+  // returns whether or not this level is a "checkpoint level" (that is,
+  // where progress should be saved)
+  bool IsCheckpointLevel(int level) {
+    return 0 == level % LEVELS_PER_CHECKPOINT;
+  }
+
+ public:
+  // these are public for simplicity because we have internal static callbacks
+  void HandleCommand(int32_t cmd);
+
+  bool HandleInput(AInputEvent *event);
+
+  int32_t GetActiveGameControllerIndex();
+
+  void SetActiveGameControllerIndex(const int32_t controllerIndex);
 };
 
 #endif

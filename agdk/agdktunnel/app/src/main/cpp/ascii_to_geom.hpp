@@ -17,10 +17,11 @@
 #ifndef agdktunnel_ascii_to_geom_hpp
 #define agdktunnel_ascii_to_geom_hpp
 
-#include "simplegeom.hpp"
+#include "engine.hpp"
 
-/* Converts ASCII art into a Vbo/Ibo pair. Useful for retro-looking drawings/text!
- * scale is the size of each character. The center of the rendering will be 0,0.
+/* Converts ASCII art into a Vbo/Ibo pair. Useful for retro-looking
+ * drawings/text! scale is the size of each character. The center of the
+ * rendering will be 0,0.
  *
  * Examples:
  *

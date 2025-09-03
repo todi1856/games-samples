@@ -15,13 +15,15 @@
  */
 
 #include "ascii_to_geom.hpp"
-#include "engine.hpp"
-#include "simple_renderer/renderer_interface.h"
 
-using namespace simple_renderer;
+#define ENABLE_GEOM_LOGGING 0
 
-#define GEOM_DEBUG(...)
-//#define GEOM_DEBUG ALOGI
+#if ENABLE_GEOM_LOGGING
+#define GEOM_DEBUG ALOGI
+#else
+static void placeholder(const char *, ...) {}
+#define GEOM_DEBUG placeholder
+#endif
 
 SimpleGeom *AsciiArtToGeom(const char *art, float scale) {
   // figure out width and height
@@ -74,7 +76,8 @@ SimpleGeom *AsciiArtToGeom(const char *art, float scale) {
       if (r + 1 < rows && v[r][c] == '|' && v[r + 1][c] == '|') {
         v[r][c] = ' ';
       }
-      if (r + 1 < rows && c + 1 < cols && v[r][c] == '`' && v[r + 1][c + 1] == '`') {
+      if (r + 1 < rows && c + 1 < cols && v[r][c] == '`' &&
+          v[r + 1][c + 1] == '`') {
         v[r][c] = ' ';
       }
       if (r + 1 < rows && c > 0 && v[r][c] == '/' && v[r + 1][c - 1] == '/') {
@@ -91,7 +94,7 @@ SimpleGeom *AsciiArtToGeom(const char *art, float scale) {
       if (t == '+') {
         vertices++;
       } else if (t == '-' || t == '|' || t == '`' || t == '/') {
-        indices += 2; // each line requires 2 indices
+        indices += 2;  // each line requires 2 indices
       }
     }
   }
@@ -103,7 +106,7 @@ SimpleGeom *AsciiArtToGeom(const char *art, float scale) {
   const int VERTICES_COLOR_OFFSET = sizeof(GLfloat) * 3;
   GLfloat *verticesArray = new GLfloat[vertices * VERTICES_STRIDE];
   GLushort *indicesArray = new GLushort[indices];
-  vertices = indices = 0; // current count of vertices and lines
+  vertices = indices = 0;  // current count of vertices and lines
 
   float left = (-cols / 2) * scale;
   if (cols % 2 == 0) left += scale * 0.5f;
@@ -121,11 +124,11 @@ SimpleGeom *AsciiArtToGeom(const char *art, float scale) {
         GEOM_DEBUG("Found vertex at %d,%d, index %d", r, c, vertices);
         verticesArray[vertices * 7] = left + c * scale;
         verticesArray[vertices * 7 + 1] = top - r * scale;
-        verticesArray[vertices * 7 + 2] = 0.0f; // z coord is always 0
-        verticesArray[vertices * 7 + 3] = 1.0f; // red
-        verticesArray[vertices * 7 + 4] = 1.0f; // green
-        verticesArray[vertices * 7 + 5] = 1.0f; // blue
-        verticesArray[vertices * 7 + 6] = 1.0f; // alpha
+        verticesArray[vertices * 7 + 2] = 0.0f;  // z coord is always 0
+        verticesArray[vertices * 7 + 3] = 1.0f;  // red
+        verticesArray[vertices * 7 + 4] = 1.0f;  // green
+        verticesArray[vertices * 7 + 5] = 1.0f;  // blue
+        verticesArray[vertices * 7 + 6] = 1.0f;  // alpha
         // mark which vertex this is
         v[r][c] = static_cast<unsigned int>(VERTEX_BIT | vertices);
         vertices++;
@@ -190,8 +193,10 @@ SimpleGeom *AsciiArtToGeom(const char *art, float scale) {
       GEOM_DEBUG("End vertex is at %d,%d, index %d", end_r, end_c,
                  v[end_r][end_c] & VERTEX_INDEX_MASK);
 
-      indicesArray[indices] = static_cast<GLushort>(v[start_r][start_c] & VERTEX_INDEX_MASK);
-      indicesArray[indices + 1] = static_cast<GLushort>(v[end_r][end_c] & VERTEX_INDEX_MASK);
+      indicesArray[indices] =
+          static_cast<GLushort>(v[start_r][start_c] & VERTEX_INDEX_MASK);
+      indicesArray[indices + 1] =
+          static_cast<GLushort>(v[end_r][end_c] & VERTEX_INDEX_MASK);
       indices += 2;
       GEOM_DEBUG("We now have %d indices.", indices);
     }
@@ -216,20 +221,14 @@ SimpleGeom *AsciiArtToGeom(const char *art, float scale) {
   }
 
   // create the buffers
-  GEOM_DEBUG("Creating output VBO (%d vertices) and IBO (%d indices).", vertices,
-             indices);
-  IndexBuffer::IndexBufferCreationParams index_params = {
-      indicesArray, indices * sizeof(uint16_t)
-  };
-  VertexBuffer::VertexBufferCreationParams vertex_params = {
-      verticesArray, VertexBuffer::kVertexFormat_P3C4,
-      static_cast<size_t>(vertices * VERTICES_STRIDE)
-  };
-  Renderer& renderer = Renderer::GetInstance();
-
-  std::shared_ptr<IndexBuffer> index_buffer = renderer.CreateIndexBuffer(index_params);
-  std::shared_ptr<VertexBuffer> vertex_buffer = renderer.CreateVertexBuffer(vertex_params);
-  SimpleGeom* out = new SimpleGeom(index_buffer, vertex_buffer);
+  GEOM_DEBUG("Creating output VBO (%d vertices) and IBO (%d indices).",
+             vertices, indices);
+  SimpleGeom *out = new SimpleGeom(
+      new VertexBuf(verticesArray, vertices * sizeof(GLfloat) * VERTICES_STRIDE,
+                    VERTICES_STRIDE),
+      new IndexBuf(indicesArray, indices * sizeof(GLushort)));
+  out->vbuf->SetPrimitive(GL_LINES);  // draw as lines
+  out->vbuf->SetColorsOffset(VERTICES_COLOR_OFFSET);
 
   // clean up our work buffers
   delete[] verticesArray;
@@ -237,7 +236,8 @@ SimpleGeom *AsciiArtToGeom(const char *art, float scale) {
   delete[] indicesArray;
   indicesArray = NULL;
 
-  ALOGI("Created geometry from ascii art: %d vertices, %d indices", vertices, indices);
+  ALOGI("Created geometry from ascii art: %d vertices, %d indices", vertices,
+        indices);
 
   return out;
 }

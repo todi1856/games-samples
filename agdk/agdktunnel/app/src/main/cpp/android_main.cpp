@@ -14,12 +14,10 @@
  * limitations under the License.
  */
 
-
-#include "basegameframework_init.h"
-#include "tunnel_engine.hpp"
+#include "native_engine.hpp"
 
 extern "C" {
-    void android_main(struct android_app *app);
+void android_main(struct android_app *app);
 };
 
 /*
@@ -28,10 +26,7 @@ extern "C" {
 */
 
 void android_main(struct android_app *app) {
-    PlatformInitParameters init_params{app};
-    BaseGameFramework_Init(init_params);
-    TunnelEngine *engine = new TunnelEngine(app);
-    engine->GameLoop();
-    delete engine;
-    BaseGameFramework_Destroy();
+  NativeEngine *engine = new NativeEngine(app);
+  engine->GameLoop();
+  delete engine;
 }

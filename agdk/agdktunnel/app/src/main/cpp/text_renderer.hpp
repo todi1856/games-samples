@@ -1,5 +1,5 @@
 /*
- * Copyright 2023 The Android Open Source Project
+ * Copyright 2021 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,24 +17,23 @@
 #ifndef agdktunnel_text_renderer_hpp
 #define agdktunnel_text_renderer_hpp
 
-#include "common.hpp"
-#include "simplegeom.hpp"
-#include "simple_renderer/renderer_uniform_buffer.h"
+#include "engine.hpp"
 
 /* Renders text to the screen. Uses the "normalized 2D coordinate system" as
  * described in the README. */
 class TextRenderer {
- public:
+ private:
   static const int CHAR_CODES = 128;
+  static const int UNSUPPORTED_CODE = 63; /* "?" is rendered instead. */
   SimpleGeom *mCharGeom[CHAR_CODES];
+  TrivialShader *mTrivialShader;
 
   float mFontScale;
-  float mColor[4];
+  float mColor[3];
   glm::mat4 mMatrix;
-  std::shared_ptr<simple_renderer::UniformBuffer> mUniformBuffer;
 
  public:
-  TextRenderer(std::shared_ptr<simple_renderer::UniformBuffer> uniformBuffer);
+  TextRenderer(TrivialShader *t);
 
   ~TextRenderer();
 
@@ -52,16 +51,12 @@ class TextRenderer {
     mColor[0] = c[0], mColor[1] = c[1], mColor[2] = c[2];
   }
 
-  void ResetColor() {
-    SetColor(1.0f, 1.0f, 1.0f);
-  }
+  void ResetColor() { SetColor(1.0f, 1.0f, 1.0f); }
 
-  void ResetMatrix() {
-    SetMatrix(glm::mat4(1.0f));
-  }
+  void ResetMatrix() { return SetMatrix(glm::mat4(1.0f)); }
 
-  static void MeasureText(const char *str, float fontScale,
-                          float *outWidth, float *outHeight);
+  static void MeasureText(const char *str, float fontScale, float *outWidth,
+                          float *outHeight);
 
   static float MeasureTextWidth(const char *str, float fontScale) {
     float w;

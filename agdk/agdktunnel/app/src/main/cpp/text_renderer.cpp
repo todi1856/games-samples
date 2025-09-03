@@ -14,27 +14,25 @@
  * limitations under the License.
  */
 
-#include "ascii_to_geom.hpp"
-#include "gfx_manager.hpp"
-#include "scene_manager.hpp"
 #include "text_renderer.hpp"
-#include "util.hpp"
 
 #include "alphabet.inl"
+#include "ascii_to_geom.hpp"
+#include "util.hpp"
 
 #define ALPHABET_SCALE 0.01f
-#define CHAR_SPACING_F 0.1f // as a fraction of char width
-#define LINE_SPACING_F 0.1f // as a fraction of char height
+#define CHAR_SPACING_F 0.1f  // as a fraction of char width
+#define LINE_SPACING_F 0.1f  // as a fraction of char height
 #define TEXT_LINE_WIDTH 4.0f
 
 #define CORRECTION_Y -0.02f
 
-TextRenderer::TextRenderer(std::shared_ptr<simple_renderer::UniformBuffer> uniformBuffer) {
-  mUniformBuffer = uniformBuffer;
+TextRenderer::TextRenderer(TrivialShader *t) {
+  mTrivialShader = t;
   memset(mCharGeom, 0, sizeof(mCharGeom));
   mFontScale = 1.0f;
   mMatrix = glm::mat4(1.0f);
-  mColor[0] = mColor[1] = mColor[2] = mColor[3] = 1.0f;
+  mColor[0] = mColor[1] = mColor[2] = 1.0f;
 
   ALOGI("Loading alphabet glyphs.");
   int i;
@@ -53,9 +51,7 @@ TextRenderer::~TextRenderer() {
   }
 }
 
-void TextRenderer::SetFontScale(float scale) {
-  mFontScale = scale;
-}
+void TextRenderer::SetFontScale(float scale) { mFontScale = scale; }
 
 static void _count_rows_cols(const char *p, int *outCols, int *outRows) {
   int textCols = 0, textRows = 1;
@@ -75,12 +71,11 @@ static void _count_rows_cols(const char *p, int *outCols, int *outRows) {
   *outRows = textRows;
 }
 
-void TextRenderer::SetMatrix(glm::mat4 m) {
-  mMatrix = m;
-}
+void TextRenderer::SetMatrix(glm::mat4 m) { mMatrix = m; }
 
-void TextRenderer::MeasureText(const char *str, float fontScale, float *outWidth,
-                               float *outHeight) { // static!
+void TextRenderer::MeasureText(const char *str, float fontScale,
+                               float *outWidth,
+                               float *outHeight) {  // static!
   int rows, cols;
   _count_rows_cols(str, &cols, &rows);
   if (outWidth) {
@@ -92,23 +87,24 @@ void TextRenderer::MeasureText(const char *str, float fontScale, float *outWidth
 }
 
 void TextRenderer::RenderText(const char *str, float centerX, float centerY) {
-  SceneManager *sceneManager = SceneManager::GetInstance();
-  float aspect = sceneManager->GetScreenAspect();
-  const glm::mat4 &rotateMat = sceneManager->GetRotationMatrix();
-
+  float aspect = SceneManager::GetInstance()->GetScreenAspect();
   glm::mat4 orthoMat = glm::ortho(0.0f, aspect, 0.0f, 1.0f);
   glm::mat4 modelMat, mat, scaleMat;
   int cols, rows;
-
-  simple_renderer::Renderer& renderer = simple_renderer::Renderer::GetInstance();
+  bool hadDepthTest;
 
   centerY += CORRECTION_Y * mFontScale;
 
-  mUniformBuffer->SetBufferElementData(GfxManager::kBasicUniform_Tint, mColor,
-                                       simple_renderer::UniformBuffer::kElementSize_Float4);
+  glLineWidth(TEXT_LINE_WIDTH);
+
+  hadDepthTest = glIsEnabled(GL_DEPTH_TEST);
+  glDisable(GL_DEPTH_TEST);
+
+  mTrivialShader->SetTintColor(mColor[0], mColor[1], mColor[2]);
 
   _count_rows_cols(str, &cols, &rows);
-  scaleMat = glm::scale(glm::mat4(1.0f), glm::vec3(mFontScale, mFontScale, 1.0f));
+  scaleMat =
+      glm::scale(glm::mat4(1.0f), glm::vec3(mFontScale, mFontScale, 1.0f));
   float charWidth = ALPHABET_GLYPH_COLS * ALPHABET_SCALE * mFontScale;
   float charHeight = ALPHABET_GLYPH_ROWS * ALPHABET_SCALE * mFontScale;
   float charSpacing = CHAR_SPACING_F * charWidth;
@@ -125,19 +121,20 @@ void TextRenderer::RenderText(const char *str, float centerX, float centerY) {
       y -= charHeight + lineSpacing;
       modelMat = glm::translate(glm::mat4(1.0f), glm::vec3(startX, y, 0.0f));
     } else {
-      int code = (int) *str;
-      if (code >= 0 && code < CHAR_CODES && mCharGeom[code]) {
+      int code = (int)*str;
+      /** Unsupported characters to show "?" **/
+      code = (code >= 0 && code < CHAR_CODES) ? code : UNSUPPORTED_CODE;
+      if (mCharGeom[code]) {
         mat = orthoMat * modelMat * scaleMat * mMatrix;
-        mat = rotateMat * mat;
-        const float* matrixData = glm::value_ptr(mat);
-        mUniformBuffer->SetBufferElementData(GfxManager::kBasicUniform_MVP,
-                                             matrixData,
-                                             simple_renderer::UniformBuffer::kElementSize_Matrix44);
-        renderer.BindIndexBuffer(mCharGeom[code]->index_buffer_);
-        renderer.BindVertexBuffer(mCharGeom[code]->vertex_buffer_);
-        renderer.DrawIndexed(mCharGeom[code]->index_buffer_->GetBufferElementCount(), 0);
+        mTrivialShader->RenderSimpleGeom(&mat, mCharGeom[code]);
       }
-      modelMat = glm::translate(modelMat, glm::vec3(charWidth + charSpacing, 0.0f, 0.0f));
+      modelMat = glm::translate(modelMat,
+                                glm::vec3(charWidth + charSpacing, 0.0f, 0.0f));
     }
+  }
+
+  glLineWidth(1);
+  if (hadDepthTest) {
+    glEnable(GL_DEPTH_TEST);
   }
 }
